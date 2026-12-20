@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CricPulse SL - 9:16 Live Score Overlay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      /* Dark stadium gradient backdrop — change to transparent if layering over camera/video */
+      background: radial-gradient(circle at center, #14284b 0%, #090e1a 70%, #04070d 100%);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 70px 24px 110px 24px; /* Safe zones for Shorts/Reels UI buttons */
+    }
+
+    /* TOP SCOREBOARD BAR */
+    .top-bar {
+      background: linear-gradient(90deg, #0038a8 0%, #d90429 50%, #0b1b3d 100%);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .match-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      opacity: 0.9;
+      margin-bottom: 10px;
+    }
+
+    .live-badge {
+      background: #ff1e1e;
+      color: #fff;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 800;
+      font-size: 11px;
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .scores-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .team-box {
+      flex: 1;
+      text-align: center;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 12px;
+      padding: 12px 8px;
+    }
+
+    .team-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: #ffd166;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .team-score {
+      font-size: 32px;
+      font-weight: 900;
+      line-height: 1.05;
+    }
+
+    .team-overs {
+      font-size: 14px;
+      color: #e2e8f0;
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    .vs-tag {
+      font-size: 13px;
+      font-weight: 800;
+      opacity: 0.8;
+    }
+
+    .status-strip {
+      margin-top: 12px;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 8px 12px;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffd166;
+    }
+
+    /* MIDDLE COMMENTARY BRANDING AREA */
+    .center-stage {
+      text-align: center;
+      padding: 20px;
+    }
+
+    .brand-title {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
+    }
+
+    .brand-title span {
+      color: #ffd166;
+    }
+
+    .brand-sub {
+      margin-top: 8px;
+      font-size: 15px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    /* BOTTOM INFO CARD */
+    .bottom-card {
+      background: rgba(10, 18, 35, 0.9);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .match-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+
+    .venue-text {
+      font-size: 13px;
+      color: #94a3b8;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .update-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #cbd5e1;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      padding-top: 10px;
+    }
+
+    .refresh-btn {
+      background: #ffd166;
+      color: #090e1a;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP SCOREBOARD -->
+  <div class="top-bar">
+    <div class="match-meta">
+      <span id="matchType">LIVE MATCH</span>
+      <span class="live-badge">● LIVE SCORE</span>
+    </div>
+
+    <div class="scores-row">
+      <div class="team-box">
+        <div class="team-name" id="team1Name">TEAM 1</div>
+        <div class="team-score" id="team1Score">0-0</div>
+        <div class="team-overs" id="team1Overs">(0.0)</div>
+      </div>
+
+      <div class="vs-tag">VS</div>
+
+      <div class="team-box">
+        <div class="team-name" id="team2Name">TEAM 2</div>
+        <div class="team-score" id="team2Score">-</div>
+        <div class="team-overs" id="team2Overs"></div>
+      </div>
+    </div>
+
+    <div class="status-strip" id="matchStatus">
+      Waiting for live score update...
+    </div>
+  </div>
+
+  <!-- MIDDLE BRANDING / COMMENTARY SPACE -->
+  <div class="center-stage">
+    <div class="brand-title">Cric<span>Pulse</span> SL</div>
+    <div class="brand-sub">Live Sinhala & English Audio Commentary</div>
+  </div>
+
+  <!-- BOTTOM MATCH DETAILS -->
+  <div class="bottom-card">
+    <div class="match-title" id="matchName">Select Match / Loading...</div>
+    <div class="venue-text" id="matchVenue">Venue details will appear here</div>
+    <div class="update-row">
+      <span id="lastUpdated">Last updated: --:--</span>
+      <button class="refresh-btn" onclick="fetchLiveScore()">Refresh</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. CONFIGURE YOUR SETTINGS HERE
+    // ==========================================
+    const API_KEY = "<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CricPulse SL - 9:16 Live Score Overlay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      /* Dark stadium gradient backdrop — change to transparent if layering over camera/video */
+      background: radial-gradient(circle at center, #14284b 0%, #090e1a 70%, #04070d 100%);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 70px 24px 110px 24px; /* Safe zones for Shorts/Reels UI buttons */
+    }
+
+    /* TOP SCOREBOARD BAR */
+    .top-bar {
+      background: linear-gradient(90deg, #0038a8 0%, #d90429 50%, #0b1b3d 100%);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .match-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      opacity: 0.9;
+      margin-bottom: 10px;
+    }
+
+    .live-badge {
+      background: #ff1e1e;
+      color: #fff;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 800;
+      font-size: 11px;
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .scores-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .team-box {
+      flex: 1;
+      text-align: center;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 12px;
+      padding: 12px 8px;
+    }
+
+    .team-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: #ffd166;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .team-score {
+      font-size: 32px;
+      font-weight: 900;
+      line-height: 1.05;
+    }
+
+    .team-overs {
+      font-size: 14px;
+      color: #e2e8f0;
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    .vs-tag {
+      font-size: 13px;
+      font-weight: 800;
+      opacity: 0.8;
+    }
+
+    .status-strip {
+      margin-top: 12px;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 8px 12px;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffd166;
+    }
+
+    /* MIDDLE COMMENTARY BRANDING AREA */
+    .center-stage {
+      text-align: center;
+      padding: 20px;
+    }
+
+    .brand-title {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
+    }
+
+    .brand-title span {
+      color: #ffd166;
+    }
+
+    .brand-sub {
+      margin-top: 8px;
+      font-size: 15px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    /* BOTTOM INFO CARD */
+    .bottom-card {
+      background: rgba(10, 18, 35, 0.9);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .match-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+
+    .venue-text {
+      font-size: 13px;
+      color: #94a3b8;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .update-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #cbd5e1;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      padding-top: 10px;
+    }
+
+    .refresh-btn {
+      background: #ffd166;
+      color: #090e1a;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP SCOREBOARD -->
+  <div class="top-bar">
+    <div class="match-meta">
+      <span id="matchType">LIVE MATCH</span>
+      <span class="live-badge">● LIVE SCORE</span>
+    </div>
+
+    <div class="scores-row">
+      <div class="team-box">
+        <div class="team-name" id="team1Name">TEAM 1</div>
+        <div class="team-score" id="team1Score">0-0</div>
+        <div class="team-overs" id="team1Overs">(0.0)</div>
+      </div>
+
+      <div class="vs-tag">VS</div>
+
+      <div class="team-box">
+        <div class="team-name" id="team2Name">TEAM 2</div>
+        <div class="team-score" id="team2Score">-</div>
+        <div class="team-overs" id="team2Overs"></div>
+      </div>
+    </div>
+
+    <div class="status-strip" id="matchStatus">
+      Waiting for live score update...
+    </div>
+  </div>
+
+  <!-- MIDDLE BRANDING / COMMENTARY SPACE -->
+  <div class="center-stage">
+    <div class="brand-title">Cric<span>Pulse</span> SL</div>
+    <div class="brand-sub">Live Sinhala & English Audio Commentary</div>
+  </div>
+
+  <!-- BOTTOM MATCH DETAILS -->
+  <div class="bottom-card">
+    <div class="match-title" id="matchName">Select Match / Loading...</div>
+    <div class="venue-text" id="matchVenue">Venue details will appear here</div>
+    <div class="update-row">
+      <span id="lastUpdated">Last updated: --:--</span>
+      <button class="refresh-btn" onclick="fetchLiveScore()">Refresh</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. CONFIGURE YOUR SETTINGS HERE
+    // ==========================================
+    const API_KEY = "<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CricPulse SL - 9:16 Live Score Overlay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      /* Dark stadium gradient backdrop — change to transparent if layering over camera/video */
+      background: radial-gradient(circle at center, #14284b 0%, #090e1a 70%, #04070d 100%);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 70px 24px 110px 24px; /* Safe zones for Shorts/Reels UI buttons */
+    }
+
+    /* TOP SCOREBOARD BAR */
+    .top-bar {
+      background: linear-gradient(90deg, #0038a8 0%, #d90429 50%, #0b1b3d 100%);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .match-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      opacity: 0.9;
+      margin-bottom: 10px;
+    }
+
+    .live-badge {
+      background: #ff1e1e;
+      color: #fff;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 800;
+      font-size: 11px;
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .scores-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .team-box {
+      flex: 1;
+      text-align: center;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 12px;
+      padding: 12px 8px;
+    }
+
+    .team-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: #ffd166;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .team-score {
+      font-size: 32px;
+      font-weight: 900;
+      line-height: 1.05;
+    }
+
+    .team-overs {
+      font-size: 14px;
+      color: #e2e8f0;
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    .vs-tag {
+      font-size: 13px;
+      font-weight: 800;
+      opacity: 0.8;
+    }
+
+    .status-strip {
+      margin-top: 12px;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 8px 12px;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffd166;
+    }
+
+    /* MIDDLE COMMENTARY BRANDING AREA */
+    .center-stage {
+      text-align: center;
+      padding: 20px;
+    }
+
+    .brand-title {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      text-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
+    }
+
+    .brand-title span {
+      color: #ffd166;
+    }
+
+    .brand-sub {
+      margin-top: 8px;
+      font-size: 15px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    /* BOTTOM INFO CARD */
+    .bottom-card {
+      background: rgba(10, 18, 35, 0.9);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .match-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+
+    .venue-text {
+      font-size: 13px;
+      color: #94a3b8;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .update-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #cbd5e1;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      padding-top: 10px;
+    }
+
+    .refresh-btn {
+      background: #ffd166;
+      color: #090e1a;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP SCOREBOARD -->
+  <div class="top-bar">
+    <div class="match-meta">
+      <span id="matchType">LIVE MATCH</span>
+      <span class="live-badge">● LIVE SCORE</span>
+    </div>
+
+    <div class="scores-row">
+      <div class="team-box">
+        <div class="team-name" id="team1Name">TEAM 1</div>
+        <div class="team-score" id="team1Score">0-0</div>
+        <div class="team-overs" id="team1Overs">(0.0)</div>
+      </div>
+
+      <div class="vs-tag">VS</div>
+
+      <div class="team-box">
+        <div class="team-name" id="team2Name">TEAM 2</div>
+        <div class="team-score" id="team2Score">-</div>
+        <div class="team-overs" id="team2Overs"></div>
+      </div>
+    </div>
+
+    <div class="status-strip" id="matchStatus">
+      Waiting for live score update...
+    </div>
+  </div>
+
+  <!-- MIDDLE BRANDING / COMMENTARY SPACE -->
+  <div class="center-stage">
+    <div class="brand-title">Cric<span>Pulse</span> SL</div>
+    <div class="brand-sub">Live Sinhala & English Audio Commentary</div>
+  </div>
+
+  <!-- BOTTOM MATCH DETAILS -->
+  <div class="bottom-card">
+    <div class="match-title" id="matchName">Select Match / Loading...</div>
+    <div class="venue-text" id="matchVenue">Venue details will appear here</div>
+    <div class="update-row">
+      <span id="lastUpdated">Last updated: --:--</span>
+      <button class="refresh-btn" onclick="fetchLiveScore()">Refresh</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. CONFIGURE YOUR SETTINGS HERE
+    // ==========================================
+    const API_KEY = "405e0eba-2d67-4c5c-b12b-0e752f7f8838"; // From https://cricketdata.org/
+    const SEARCH_TEAM = "Sri Lanka";     // Keyword to auto-pick your match (e.g., "Sri Lanka", "India")
+    const AUTO_REFRESH_SECONDS = 180;    // 180s = 3 mins (saves your 100/day free hits). Set 0 to disable.
+
+    // ==========================================
+    // 2. FETCH & RENDER LOGIC
+    // ==========================================
+    async function fetchLiveScore() {
+      const statusEl = document.getElementById("matchStatus");
+      if (!API_KEY || API_KEY === "YOUR_API_KEY_HERE") {
+        statusEl.textContent = "Add your CricketData.org API key in index.html";
+        return;
+      }
+
+      try {
+        const url = `https://api.cricapi.com/v1/currentMatches?apikey=${encodeURIComponent(API_KEY)}&offset=0`;
+        const response = await fetch(url);
+        const json = await response.json();
+
+        if (json.status !== "success" || !Array.isArray(json.data)) {
+          statusEl.textContent = json.reason || "API error - check key or daily hit limit";
+          return;
+        }
+
+        // Find matching game (case-insensitive)
+        const match = json.data.find(m =>
+          (m.name && m.name.toLowerCase().includes(SEARCH_TEAM.toLowerCase())) ||
+          (Array.isArray(m.teams) && m.teams.some(t => t.toLowerCase().includes(SEARCH_TEAM.toLowerCase())))
+        ) || json.data[0];
+
+        if (!match) {
+          statusEl.textContent = "No active matches found";
+          return;
+        }
+
+        // Update metadata
+        document.getElementById("matchType").textContent = (match.matchType || "CRICKET").toUpperCase();
+        document.getElementById("matchName").textContent = match.name || "Live Match";
+        document.getElementById("matchVenue").textContent = match.venue || "";
+        document.getElementById("matchStatus").textContent = match.status || "Match in progress";
+
+        // Teams
+        const t1 = (match.teams && match.teams[0]) ? match.teams[0] : "TEAM 1";
+        const t2 = (match.teams && match.teams[1]) ? match.teams[1] : "TEAM 2";
+        document.getElementById("team1Name").textContent = t1;
+        document.getElementById("team2Name").textContent = t2;
+
+        // Scores (runs, wickets, overs from score array)
+        const scores = Array.isArray(match.score) ? match.score : [];
+        if (scores[0]) {
+          document.getElementById("team1Score").textContent = `${scores[0].r}-${scores[0].w}`;
+          document.getElementById("team1Overs").textContent = `(${scores[0].o} ov)`;
+        }
+        if (scores[1]) {
+          document.getElementById("team2Score").textContent = `${scores[1].r}-${scores[1].w}`;
+          document.getElementById("team2Overs").textContent = `(${scores[1].o} ov)`;
+        } else {
+          document.getElementById("team2Score").textContent = "-";
+          document.getElementById("team2Overs").textContent = "";
+        }
+
+        // Timestamp & hits used
+        const now = new Date();
+        const hitsText = json.info ? ` • Hits: ${json.info.hitsToday}/${json.info.hitsLimit}` : "";
+        document.getElementById("lastUpdated").textContent =
+          `Updated: ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${hitsText}`;
+
+      } catch (err) {
+        statusEl.textContent = "Network error fetching score";
+        console.error(err);
+      }
+    }
+
+    // Initial load
+    fetchLiveScore();
+
+    // Auto-refresh interval
+    if (AUTO_REFRESH_SECONDS > 0) {
+      setInterval(fetchLiveScore, AUTO_REFRESH_SECONDS * 1000);
+    }
+  </script>
+</body>
+</html>
+"; // From https://cricketdata.org/
+    const SEARCH_TEAM = "Sri Lanka";     // Keyword to auto-pick your match (e.g., "Sri Lanka", "India")
+    const AUTO_REFRESH_SECONDS = 180;    // 180s = 3 mins (saves your 100/day free hits). Set 0 to disable.
+
+    // ==========================================
+    // 2. FETCH & RENDER LOGIC
+    // ==========================================
+    async function fetchLiveScore() {
+      const statusEl = document.getElementById("matchStatus");
+      if (!API_KEY || API_KEY === "YOUR_API_KEY_HERE") {
+        statusEl.textContent = "Add your CricketData.org API key in index.html";
+        return;
+      }
+
+      try {
+        const url = `https://api.cricapi.com/v1/currentMatches?apikey=${encodeURIComponent(API_KEY)}&offset=0`;
+        const response = await fetch(url);
+        const json = await response.json();
+
+        if (json.status !== "success" || !Array.isArray(json.data)) {
+          statusEl.textContent = json.reason || "API error - check key or daily hit limit";
+          return;
+        }
+
+        // Find matching game (case-insensitive)
+        const match = json.data.find(m =>
+          (m.name && m.name.toLowerCase().includes(SEARCH_TEAM.toLowerCase())) ||
+          (Array.isArray(m.teams) && m.teams.some(t => t.toLowerCase().includes(SEARCH_TEAM.toLowerCase())))
+        ) || json.data[0];
+
+        if (!match) {
+          statusEl.textContent = "No active matches found";
+          return;
+        }
+
+        // Update metadata
+        document.getElementById("matchType").textContent = (match.matchType || "CRICKET").toUpperCase();
+        document.getElementById("matchName").textContent = match.name || "Live Match";
+        document.getElementById("matchVenue").textContent = match.venue || "";
+        document.getElementById("matchStatus").textContent = match.status || "Match in progress";
+
+        // Teams
+        const t1 = (match.teams && match.teams[0]) ? match.teams[0] : "TEAM 1";
+        const t2 = (match.teams && match.teams[1]) ? match.teams[1] : "TEAM 2";
+        document.getElementById("team1Name").textContent = t1;
+        document.getElementById("team2Name").textContent = t2;
+
+        // Scores (runs, wickets, overs from score array)
+        const scores = Array.isArray(match.score) ? match.score : [];
+        if (scores[0]) {
+          document.getElementById("team1Score").textContent = `${scores[0].r}-${scores[0].w}`;
+          document.getElementById("team1Overs").textContent = `(${scores[0].o} ov)`;
+        }
+        if (scores[1]) {
+          document.getElementById("team2Score").textContent = `${scores[1].r}-${scores[1].w}`;
+          document.getElementById("team2Overs").textContent = `(${scores[1].o} ov)`;
+        } else {
+          document.getElementById("team2Score").textContent = "-";
+          document.getElementById("team2Overs").textContent = "";
+        }
+
+        // Timestamp & hits used
+        const now = new Date();
+        const hitsText = json.info ? ` • Hits: ${json.info.hitsToday}/${json.info.hitsLimit}` : "";
+        document.getElementById("lastUpdated").textContent =
+          `Updated: ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${hitsText}`;
+
+      } catch (err) {
+        statusEl.textContent = "Network error fetching score";
+        console.error(err);
+      }
+    }
+
+    // Initial load
+    fetchLiveScore();
+
+    // Auto-refresh interval
+    if (AUTO_REFRESH_SECONDS > 0) {
+      setInterval(fetchLiveScore, AUTO_REFRESH_SECONDS * 1000);
+    }
+  </script>
+</body>
+</html>
+"; // From https://cricketdata.org/
+    const SEARCH_TEAM = "Sri Lanka";     // Keyword to auto-pick your match (e.g., "Sri Lanka", "India")
+    const AUTO_REFRESH_SECONDS = 180;    // 180s = 3 mins (saves your 100/day free hits). Set 0 to disable.
+
+    // ==========================================
+    // 2. FETCH & RENDER LOGIC
+    // ==========================================
+    async function fetchLiveScore() {
+      const statusEl = document.getElementById("matchStatus");
+      if (!API_KEY || API_KEY === "YOUR_API_KEY_HERE") {
+        statusEl.textContent = "Add your CricketData.org API key in index.html";
+        return;
+      }
+
+      try {
+        const url = `https://api.cricapi.com/v1/currentMatches?apikey=${encodeURIComponent(API_KEY)}&offset=0`;
+        const response = await fetch(url);
+        const json = await response.json();
+
+        if (json.status !== "success" || !Array.isArray(json.data)) {
+          statusEl.textContent = json.reason || "API error - check key or daily hit limit";
+          return;
+        }
+
+        // Find matching game (case-insensitive)
+        const match = json.data.find(m =>
+          (m.name && m.name.toLowerCase().includes(SEARCH_TEAM.toLowerCase())) ||
+          (Array.isArray(m.teams) && m.teams.some(t => t.toLowerCase().includes(SEARCH_TEAM.toLowerCase())))
+        ) || json.data[0];
+
+        if (!match) {
+          statusEl.textContent = "No active matches found";
+          return;
+        }
+
+        // Update metadata
+        document.getElementById("matchType").textContent = (match.matchType || "CRICKET").toUpperCase();
+        document.getElementById("matchName").textContent = match.name || "Live Match";
+        document.getElementById("matchVenue").textContent = match.venue || "";
+        document.getElementById("matchStatus").textContent = match.status || "Match in progress";
+
+        // Teams
+        const t1 = (match.teams && match.teams[0]) ? match.teams[0] : "TEAM 1";
+        const t2 = (match.teams && match.teams[1]) ? match.teams[1] : "TEAM 2";
+        document.getElementById("team1Name").textContent = t1;
+        document.getElementById("team2Name").textContent = t2;
+
+        // Scores (runs, wickets, overs from score array)
+        const scores = Array.isArray(match.score) ? match.score : [];
+        if (scores[0]) {
+          document.getElementById("team1Score").textContent = `${scores[0].r}-${scores[0].w}`;
+          document.getElementById("team1Overs").textContent = `(${scores[0].o} ov)`;
+        }
+        if (scores[1]) {
+          document.getElementById("team2Score").textContent = `${scores[1].r}-${scores[1].w}`;
+          document.getElementById("team2Overs").textContent = `(${scores[1].o} ov)`;
+        } else {
+          document.getElementById("team2Score").textContent = "-";
+          document.getElementById("team2Overs").textContent = "";
+        }
+
+        // Timestamp & hits used
+        const now = new Date();
+        const hitsText = json.info ? ` • Hits: ${json.info.hitsToday}/${json.info.hitsLimit}` : "";
+        document.getElementById("lastUpdated").textContent =
+          `Updated: ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${hitsText}`;
+
+      } catch (err) {
+        statusEl.textContent = "Network error fetching score";
+        console.error(err);
+      }
+    }
+
+    // Initial load
+    fetchLiveScore();
+
+    // Auto-refresh interval
+    if (AUTO_REFRESH_SECONDS > 0) {
+      setInterval(fetchLiveScore, AUTO_REFRESH_SECONDS * 1000);
+    }
+  </script>
+</body>
+</html>
